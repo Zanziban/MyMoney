@@ -48,7 +48,25 @@ class _FloatingNavbarState extends State<FloatingNavbar>
   static const _animDuration = Duration(milliseconds: 300);
   static const _itemDuration = Duration(milliseconds: 220);
 
+  static final BorderRadius _pillRadius = BorderRadius.circular(999);
+  static final BoxDecoration _pillDecoration = BoxDecoration(
+    borderRadius: _pillRadius,
+    color: Colors.white.withValues(alpha: 0.10),
+    border: Border.all(
+      color: Colors.white.withValues(alpha: 0.25),
+      width: 0.85,
+    ),
+    boxShadow: [
+      BoxShadow(
+        color: Colors.black.withValues(alpha: 0.22),
+        blurRadius: 12,
+        offset: const Offset(0, 3),
+      ),
+    ],
+  );
+
   late final AnimationController _controller;
+  late final CurvedAnimation _positionCurve;
   late double _startAlignX;
   late double _targetAlignX;
 
@@ -69,26 +87,29 @@ class _FloatingNavbarState extends State<FloatingNavbar>
       duration: _animDuration,
       value: 1.0,
     );
+    _positionCurve = CurvedAnimation(
+      parent: _controller,
+      curve: Curves.easeInOutCubic,
+    );
   }
 
   @override
   void didUpdateWidget(covariant FloatingNavbar oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.currentIndex != widget.currentIndex) {
-      final currentPos = _currentAnimatedAlignX();
-      _startAlignX = currentPos;
+      _startAlignX = _currentAnimatedAlignX();
       _targetAlignX = _alignmentXForIndex(widget.currentIndex);
       _controller.forward(from: 0.0);
     }
   }
 
   double _currentAnimatedAlignX() {
-    final curved = Curves.easeInOutCubic.transform(_controller.value);
-    return _startAlignX + (_targetAlignX - _startAlignX) * curved;
+    return _startAlignX + (_targetAlignX - _startAlignX) * _positionCurve.value;
   }
 
   @override
   void dispose() {
+    _positionCurve.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -96,10 +117,6 @@ class _FloatingNavbarState extends State<FloatingNavbar>
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).padding.bottom;
-    final positionCurve = CurvedAnimation(
-      parent: _controller,
-      curve: Curves.easeInOutCubic,
-    );
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -123,46 +140,34 @@ class _FloatingNavbarState extends State<FloatingNavbar>
                         final itemWidth =
                             count > 0 ? constraints.maxWidth / count : 0.0;
 
-                        return AnimatedBuilder(
-                          animation: _controller,
-                          builder: (context, child) {
-                            final alignX = _startAlignX +
-                                (_targetAlignX - _startAlignX) *
-                                    positionCurve.value;
+                        return RepaintBoundary(
+                          child: AnimatedBuilder(
+                            animation: _controller,
+                            builder: (context, child) {
+                              final alignX = _startAlignX +
+                                  (_targetAlignX - _startAlignX) *
+                                      _positionCurve.value;
 
-                            final t = _controller.value;
-                            final swell = 4.0 * t * (1.0 - t);
-                            final scaleX = 1.0 + (0.10 * swell);
-                            final scaleY = 1.0 + (0.05 * swell);
+                              final t = _controller.value;
+                              final swell = 4.0 * t * (1.0 - t);
+                              final scaleX = 1.0 + (0.10 * swell);
+                              final scaleY = 1.0 + (0.05 * swell);
 
-                            return Align(
-                              alignment: Alignment(alignX, 0),
-                              child: SizedBox(
-                                width: itemWidth,
-                                height: double.infinity,
-                                child: Transform.scale(
-                                  scaleX: scaleX,
-                                  scaleY: scaleY,
-                                  child: child,
+                              return Align(
+                                alignment: Alignment(alignX, 0),
+                                child: SizedBox(
+                                  width: itemWidth,
+                                  height: double.infinity,
+                                  child: Transform.scale(
+                                    scaleX: scaleX,
+                                    scaleY: scaleY,
+                                    child: child,
+                                  ),
                                 ),
-                              ),
-                            );
-                          },
-                          child: Container(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(999),
-                              color: Colors.white.withValues(alpha: 0.15),
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.25),
-                                width: 0.85,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.22),
-                                  blurRadius: 12,
-                                  offset: const Offset(0, 3),
-                                ),
-                              ],
+                              );
+                            },
+                            child: DecoratedBox(
+                              decoration: _pillDecoration,
                             ),
                           ),
                         );
@@ -286,48 +291,70 @@ class _GlassSurface extends StatelessWidget {
 
   const _GlassSurface({required this.child, this.padding});
 
+  static final BorderRadius _radius = BorderRadius.circular(999);
+
+  static final BoxDecoration _outerShadowDecoration = BoxDecoration(
+    borderRadius: _radius,
+    boxShadow: [
+      BoxShadow(
+        color: Colors.black.withValues(alpha: 0.30),
+        blurRadius: 16,
+        spreadRadius: -2,
+        offset: const Offset(0, 8),
+      ),
+    ],
+  );
+
+  static final BoxDecoration _innerTintDecoration = BoxDecoration(
+    borderRadius: _radius,
+    color: AppColors.surfaceContainer.withValues(alpha: 0.14),
+  );
+
+  static const _edgePainter = _GlassEdgePainter();
+
   static final ImageFilter _glassFilter = ImageFilter.compose(
     outer: ImageFilter.blur(
-      sigmaX: 20,
-      sigmaY: 14,
+      sigmaX: 14,
+      sigmaY: 10,
       tileMode: TileMode.clamp,
     ),
     inner: const ColorFilter.matrix(<double>[
-      1.25, -0.20, -0.05, 0, 0,
-      -0.08, 1.12, -0.04, 0, 0,
-      -0.08, -0.20, 1.28, 0, 0,
-      0, 0, 0, 1, 0,
+      1.25,
+      -0.20,
+      -0.05,
+      0,
+      0,
+      -0.08,
+      1.12,
+      -0.04,
+      0,
+      0,
+      -0.08,
+      -0.20,
+      1.28,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
     ]),
   );
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(999);
-
     return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: radius,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.30),
-            blurRadius: 16,
-            spreadRadius: -2,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
+      decoration: _outerShadowDecoration,
       child: ClipRRect(
-        borderRadius: radius,
+        borderRadius: _radius,
         child: BackdropFilter(
           filter: _glassFilter,
           child: CustomPaint(
-            foregroundPainter: const _GlassEdgePainter(),
+            foregroundPainter: _edgePainter,
             child: Container(
               padding: padding,
-              decoration: BoxDecoration(
-                borderRadius: radius,
-                color: AppColors.surfaceContainer.withValues(alpha: 0.32),
-              ),
+              decoration: _innerTintDecoration,
               child: child,
             ),
           ),
@@ -346,8 +373,7 @@ class _GlassEdgePainter extends CustomPainter {
     if (size.isEmpty) return;
     final radius = Radius.circular(size.height / 2);
 
-    final outerRect =
-        Rect.fromLTWH(0.5, 0.5, size.width - 1, size.height - 1);
+    final outerRect = Rect.fromLTWH(0.5, 0.5, size.width - 1, size.height - 1);
     final outer = RRect.fromRectAndRadius(outerRect, radius);
 
     final rimPaint = Paint()

@@ -46,6 +46,15 @@ class GlassContainer extends StatelessWidget {
     16.0: _defaultGlassFilter,
   };
 
+  static final List<BoxShadow> _glassShadow = [
+    BoxShadow(
+      color: Colors.black.withValues(alpha: 0.26),
+      blurRadius: 14,
+      spreadRadius: -2,
+      offset: const Offset(0, 6),
+    ),
+  ];
+
   ImageFilter _resolveFilter() {
     final sigma = blurSigma.clamp(2.0, 28.0);
     return _filterCache.putIfAbsent(
@@ -61,23 +70,27 @@ class GlassContainer extends StatelessWidget {
     );
   }
 
+  Gradient _resolveGradient() {
+    if (gradient != null) return gradient!;
+    final baseColor = backgroundColor ?? AppColors.surfaceContainer;
+    return LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [
+        Colors.white.withValues(alpha: 0.13),
+        Colors.white.withValues(alpha: 0.03),
+        baseColor.withValues(alpha: useBlur ? 0.28 : 0.72),
+      ],
+      stops: const [0.0, 0.5, 1.0],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(borderRadius);
     final decoration = BoxDecoration(
       borderRadius: radius,
-      gradient: gradient ??
-          LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Colors.white.withValues(alpha: 0.13),
-              Colors.white.withValues(alpha: 0.03),
-              (backgroundColor ?? AppColors.surfaceContainer)
-                  .withValues(alpha: useBlur ? 0.28 : 0.72),
-            ],
-            stops: const [0.0, 0.5, 1.0],
-          ),
+      gradient: _resolveGradient(),
       border: enableSpecularEdge
           ? null
           : Border.all(color: borderColor, width: 1),
@@ -106,14 +119,7 @@ class GlassContainer extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.26),
-            blurRadius: 14,
-            spreadRadius: -2,
-            offset: const Offset(0, 6),
-          ),
-        ],
+        boxShadow: _glassShadow,
       ),
       child: ClipRRect(
         borderRadius: radius,

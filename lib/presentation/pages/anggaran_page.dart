@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/theme/app_colors.dart';
@@ -15,6 +13,35 @@ import '../bloc/home/home_event.dart';
 
 class AnggaranPage extends StatelessWidget {
   const AnggaranPage({super.key});
+
+  static final Gradient _totalCardGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [
+      const Color(0xFF1E448A).withValues(alpha: 0.34),
+      const Color(0xFF10182C).withValues(alpha: 0.52),
+      const Color(0xFF14151B).withValues(alpha: 0.68),
+    ],
+  );
+
+  static final Gradient _categoryCardGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [
+      Colors.white.withValues(alpha: 0.08),
+      Colors.white.withValues(alpha: 0.03),
+    ],
+  );
+
+  static final BoxDecoration _addButtonDecoration = BoxDecoration(
+    color: AppColors.primary.withValues(alpha: 0.28),
+    borderRadius: BorderRadius.circular(999),
+    border: Border.all(
+      color: AppColors.accentBlue.withValues(alpha: 0.45),
+    ),
+  );
+
+  static final BorderRadius _progressRadius = BorderRadius.circular(999);
 
   void _saveAndRefresh(
     BuildContext context, {
@@ -67,15 +94,7 @@ class AnggaranPage extends StatelessWidget {
               GlassContainer(
                 borderRadius: 24,
                 padding: const EdgeInsets.all(20),
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    const Color(0xFF1E448A).withValues(alpha: 0.34),
-                    const Color(0xFF10182C).withValues(alpha: 0.52),
-                    const Color(0xFF14151B).withValues(alpha: 0.68),
-                  ],
-                ),
+                gradient: _totalCardGradient,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -156,7 +175,7 @@ class AnggaranPage extends StatelessWidget {
                     ),
                     const SizedBox(height: 12),
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(999),
+                      borderRadius: _progressRadius,
                       child: LinearProgressIndicator(
                         value: state.totalRatio,
                         minHeight: 12,
@@ -196,13 +215,7 @@ class AnggaranPage extends StatelessWidget {
                     ),
                   ),
                   Container(
-                    decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: 0.28),
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(
-                        color: AppColors.accentBlue.withValues(alpha: 0.45),
-                      ),
-                    ),
+                    decoration: _addButtonDecoration,
                     child: TextButton.icon(
                       style: TextButton.styleFrom(
                         padding: const EdgeInsets.symmetric(
@@ -235,20 +248,14 @@ class AnggaranPage extends StatelessWidget {
               ...state.categoryBudgets.map((b) {
                 final hasLimit = b.limitAmount > 0;
                 return Padding(
+                  key: ValueKey(b.category),
                   padding: const EdgeInsets.only(bottom: 12),
                   child: GlassContainer(
                     borderRadius: 20,
                     padding: const EdgeInsets.all(16),
                     useBlur: false,
                     enableSpecularEdge: false,
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        Colors.white.withValues(alpha: 0.08),
-                        Colors.white.withValues(alpha: 0.03),
-                      ],
-                    ),
+                    gradient: _categoryCardGradient,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -333,7 +340,7 @@ class AnggaranPage extends StatelessWidget {
                         if (hasLimit) ...[
                           const SizedBox(height: 12),
                           ClipRRect(
-                            borderRadius: BorderRadius.circular(999),
+                            borderRadius: _progressRadius,
                             child: LinearProgressIndicator(
                               value: b.usageRatio,
                               minHeight: 8,
@@ -362,14 +369,14 @@ class AnggaranPage extends StatelessWidget {
   Future<void> _openTotalBudgetGlassPopup(
     BuildContext context,
     AnggaranState state,
-  ) {
+  ) async {
     final totalCtrl = TextEditingController(
       text: state.totalLimit > 0
           ? RupiahFormatter.formatPlainNumber(state.totalLimit)
           : '',
     );
 
-    return showDialog<void>(
+    await showDialog<void>(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.60),
       builder: (dialogCtx) {
@@ -383,7 +390,6 @@ class AnggaranPage extends StatelessWidget {
               controller: totalCtrl,
               labelText: 'Total Anggaran Bulan Ini (Rp)',
               hintText: 'Contoh: 2.500.000',
-              autofocus: true,
               keyboardType: TextInputType.number,
             ),
             const SizedBox(height: 20),
@@ -391,7 +397,13 @@ class AnggaranPage extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 TextButton(
-                  onPressed: () => Navigator.of(dialogCtx).pop(),
+                  onPressed: () async {
+                    FocusManager.instance.primaryFocus?.unfocus();
+                    await Future.delayed(const Duration(milliseconds: 50));
+                    if (dialogCtx.mounted) {
+                      Navigator.of(dialogCtx).pop();
+                    }
+                  },
                   child: const Text(
                     'Batal',
                     style: TextStyle(color: AppColors.onSurfaceMuted),
@@ -400,18 +412,22 @@ class AnggaranPage extends StatelessWidget {
                 const SizedBox(width: 8),
                 _GlassPrimaryButton(
                   label: 'Simpan',
-                  onPressed: () {
+                  onPressed: () async {
                     final newTotal = RupiahFormatter.parseInput(totalCtrl.text);
                     final catLimits = <String, double>{
                       for (final b in state.categoryBudgets)
                         b.category: b.limitAmount,
                     };
+                    FocusManager.instance.primaryFocus?.unfocus();
                     _saveAndRefresh(
                       context,
                       totalLimit: newTotal,
                       categoryLimits: catLimits,
                     );
-                    Navigator.of(dialogCtx).pop();
+                    await Future.delayed(const Duration(milliseconds: 50));
+                    if (dialogCtx.mounted) {
+                      Navigator.of(dialogCtx).pop();
+                    }
                   },
                 ),
               ],
@@ -420,6 +436,8 @@ class AnggaranPage extends StatelessWidget {
         );
       },
     );
+
+    Future.delayed(const Duration(milliseconds: 350), totalCtrl.dispose);
   }
 
   Future<void> _openAddOrEditCategoryGlassPopup(
@@ -427,7 +445,7 @@ class AnggaranPage extends StatelessWidget {
     AnggaranState state, {
     String? initialCategory,
     double initialLimit = 0,
-  }) {
+  }) async {
     final categories = CategoryHelper.expenseCategories;
     String selectedCat = initialCategory ?? categories.first;
     final limitCtrl = TextEditingController(
@@ -436,7 +454,7 @@ class AnggaranPage extends StatelessWidget {
           : '',
     );
 
-    return showDialog<void>(
+    await showDialog<void>(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.60),
       builder: (dialogCtx) {
@@ -487,7 +505,7 @@ class AnggaranPage extends StatelessWidget {
                         )
                         .toList(),
                     onChanged: (val) {
-                      if (val == null) return;
+                      if (val == null || !ctx.mounted) return;
                       setDialogState(() {
                         selectedCat = val;
                         final existing = state.categoryBudgets
@@ -508,7 +526,6 @@ class AnggaranPage extends StatelessWidget {
                   controller: limitCtrl,
                   labelText: 'Batas Anggaran (Rp)',
                   hintText: 'Contoh: 500.000',
-                  autofocus: true,
                   keyboardType: TextInputType.number,
                 ),
                 const SizedBox(height: 20),
@@ -516,7 +533,13 @@ class AnggaranPage extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
                     TextButton(
-                      onPressed: () => Navigator.of(dialogCtx).pop(),
+                      onPressed: () async {
+                        FocusManager.instance.primaryFocus?.unfocus();
+                        await Future.delayed(const Duration(milliseconds: 50));
+                        if (dialogCtx.mounted) {
+                          Navigator.of(dialogCtx).pop();
+                        }
+                      },
                       child: const Text(
                         'Batal',
                         style: TextStyle(color: AppColors.onSurfaceMuted),
@@ -525,7 +548,7 @@ class AnggaranPage extends StatelessWidget {
                     const SizedBox(width: 8),
                     _GlassPrimaryButton(
                       label: 'Simpan',
-                      onPressed: () {
+                      onPressed: () async {
                         final parsed = RupiahFormatter.parseInput(limitCtrl.text);
                         final updatedMap = <String, double>{
                           for (final b in state.categoryBudgets)
@@ -533,12 +556,16 @@ class AnggaranPage extends StatelessWidget {
                                 ? parsed
                                 : b.limitAmount,
                         };
+                        FocusManager.instance.primaryFocus?.unfocus();
                         _saveAndRefresh(
                           context,
                           totalLimit: state.totalLimit,
                           categoryLimits: updatedMap,
                         );
-                        Navigator.of(dialogCtx).pop();
+                        await Future.delayed(const Duration(milliseconds: 50));
+                        if (dialogCtx.mounted) {
+                          Navigator.of(dialogCtx).pop();
+                        }
                       },
                     ),
                   ],
@@ -549,6 +576,8 @@ class AnggaranPage extends StatelessWidget {
         );
       },
     );
+
+    Future.delayed(const Duration(milliseconds: 350), limitCtrl.dispose);
   }
 
   Future<void> _confirmDeleteCategoryBudget(
@@ -676,65 +705,71 @@ class _GlassPopupShell extends StatelessWidget {
     required this.children,
   });
 
+  static final Gradient _normalGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [
+      const Color(0xFF1F4282).withValues(alpha: 0.45),
+      const Color(0xFF131A2E).withValues(alpha: 0.78),
+      const Color(0xFF14151B).withValues(alpha: 0.88),
+    ],
+  );
+
+  static final Gradient _dangerGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [
+      const Color(0xFF4A1822).withValues(alpha: 0.48),
+      const Color(0xFF141824).withValues(alpha: 0.82),
+      const Color(0xFF121318).withValues(alpha: 0.90),
+    ],
+  );
+
+  static final BorderRadius _popupRadius = BorderRadius.circular(28);
+  static final Border _popupBorder = Border.all(
+    color: Colors.white.withValues(alpha: 0.24),
+    width: 1,
+  );
+
   @override
   Widget build(BuildContext context) {
     return Dialog(
       backgroundColor: Colors.transparent,
       insetPadding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(28),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 16),
-          child: Container(
-            padding: const EdgeInsets.all(22),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: isDanger
-                    ? [
-                        const Color(0xFF4A1822).withValues(alpha: 0.48),
-                        const Color(0xFF141824).withValues(alpha: 0.82),
-                        const Color(0xFF121318).withValues(alpha: 0.90),
-                      ]
-                    : [
-                        const Color(0xFF1F4282).withValues(alpha: 0.45),
-                        const Color(0xFF131A2E).withValues(alpha: 0.78),
-                        const Color(0xFF14151B).withValues(alpha: 0.88),
-                      ],
+        borderRadius: _popupRadius,
+        child: Container(
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(
+            gradient: isDanger ? _dangerGradient : _normalGradient,
+            borderRadius: _popupRadius,
+            border: _popupBorder,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.onSurface,
+                ),
               ),
-              borderRadius: BorderRadius.circular(28),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.24),
-                width: 1,
-              ),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
+              if (subtitle != null) ...[
+                const SizedBox(height: 6),
                 Text(
-                  title,
+                  subtitle!,
                   style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.onSurface,
+                    fontSize: 12,
+                    color: AppColors.onSurfaceMuted,
                   ),
                 ),
-                if (subtitle != null) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    subtitle!,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.onSurfaceMuted,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 16),
-                ...children,
               ],
-            ),
+              const SizedBox(height: 16),
+              ...children,
+            ],
           ),
         ),
       ),
@@ -757,18 +792,20 @@ class _GlassInputField extends StatelessWidget {
     this.keyboardType,
   });
 
+  static final BoxDecoration _fieldDecoration = BoxDecoration(
+    color: Colors.white.withValues(alpha: 0.06),
+    borderRadius: BorderRadius.circular(18),
+    border: Border.all(
+      color: Colors.white.withValues(alpha: 0.16),
+      width: 1,
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.16),
-          width: 1,
-        ),
-      ),
+      decoration: _fieldDecoration,
       child: TextField(
         controller: controller,
         autofocus: autofocus,
@@ -807,21 +844,23 @@ class _GlassPrimaryButton extends StatelessWidget {
     required this.onPressed,
   });
 
+  static final BoxDecoration _buttonDecoration = BoxDecoration(
+    borderRadius: BorderRadius.circular(999),
+    gradient: LinearGradient(
+      colors: [
+        AppColors.primary,
+        AppColors.accentBlue.withValues(alpha: 0.85),
+      ],
+    ),
+    border: Border.all(
+      color: Colors.white.withValues(alpha: 0.25),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(999),
-        gradient: LinearGradient(
-          colors: [
-            AppColors.primary,
-            AppColors.accentBlue.withValues(alpha: 0.85),
-          ],
-        ),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.25),
-        ),
-      ),
+      decoration: _buttonDecoration,
       child: ElevatedButton(
         style: ElevatedButton.styleFrom(
           backgroundColor: Colors.transparent,
@@ -855,24 +894,30 @@ class _GlassMiniButton extends StatelessWidget {
     required this.onTap,
   });
 
+  static final BoxDecoration _miniDecoration = BoxDecoration(
+    color: Colors.white.withValues(alpha: 0.07),
+    borderRadius: BorderRadius.circular(10),
+    border: Border.all(
+      color: Colors.white.withValues(alpha: 0.14),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     return Tooltip(
       message: tooltip,
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(10),
         onTap: onTap,
         child: Container(
           width: 32,
           height: 32,
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.07),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: Colors.white.withValues(alpha: 0.16),
-            ),
+          decoration: _miniDecoration,
+          child: Icon(
+            icon,
+            size: 17,
+            color: iconColor,
           ),
-          child: Icon(icon, size: 17, color: iconColor),
         ),
       ),
     );

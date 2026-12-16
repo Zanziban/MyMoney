@@ -13,14 +13,17 @@ class MonthSelectorPill extends StatelessWidget {
     required this.onMonthChanged,
   });
 
+  static final DateFormat _monthFormatter = DateFormat('MMMM yyyy', 'id_ID');
+
   @override
   Widget build(BuildContext context) {
-    final label = DateFormat('MMMM yyyy', 'id_ID').format(selectedMonth);
+    final label = _monthFormatter.format(selectedMonth);
     final capitalized =
         label.isEmpty ? label : '${label[0].toUpperCase()}${label.substring(1)}';
 
     return GlassContainer(
       borderRadius: 999,
+      useBlur: false,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: Row(
         mainAxisSize: MainAxisSize.min,

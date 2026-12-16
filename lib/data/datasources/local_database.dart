@@ -1,9 +1,12 @@
+import 'package:flutter/material.dart';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 
 class LocalDatabase {
   static final LocalDatabase instance = LocalDatabase._init();
   static Database? _database;
+
+  static const String _customCategoryScope = '__custom_category__';
 
   LocalDatabase._init();
 
@@ -17,7 +20,7 @@ class LocalDatabase {
     final dbPath = await getDatabasesPath();
     final path = join(dbPath, filePath);
 
-    return await openDatabase(
+    return openDatabase(
       path,
       version: 3,
       onCreate: _createDB,
@@ -67,5 +70,71 @@ class LocalDatabase {
         month_year TEXT NOT NULL
       )
     ''');
+  }
+
+  Future<void> saveCustomCategory(String name, IconData icon) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return;
+
+    final db = await database;
+    final existing = await db.query(
+      'budgets',
+      columns: ['id'],
+      where: 'month_year = ? AND LOWER(category) = LOWER(?)',
+      whereArgs: [_customCategoryScope, trimmed],
+      limit: 1,
+    );
+
+    final row = <String, Object?>{
+      'category': trimmed,
+      'limit_amount': icon.codePoint.toDouble(),
+      'month_year': _customCategoryScope,
+    };
+
+    if (existing.isNotEmpty) {
+      await db.update(
+        'budgets',
+        row,
+        where: 'id = ?',
+        whereArgs: [existing.first['id']],
+      );
+    } else {
+      await db.insert('budgets', row);
+    }
+  }
+
+  Future<Map<String, IconData>> getCustomCategories() async {
+    final db = await database;
+    final rows = await db.query(
+      'budgets',
+      columns: ['category', 'limit_amount'],
+      where: 'month_year = ?',
+      whereArgs: [_customCategoryScope],
+      orderBy: 'id ASC',
+    );
+
+    final result = <String, IconData>{};
+    for (final row in rows) {
+      final name = (row['category'] as String?)?.trim() ?? '';
+      final rawCode = row['limit_amount'];
+      if (name.isEmpty || rawCode == null) continue;
+
+      final codePoint = rawCode is int
+          ? rawCode
+          : (rawCode is num ? rawCode.toInt() : int.tryParse('$rawCode'));
+      if (codePoint == null) continue;
+
+      result[name] = IconData(codePoint, fontFamily: 'MaterialIcons');
+    }
+    return result;
+  }
+
+  Future<void> deleteCustomCategory(String name) async {
+    final db = await database;
+    await db.delete(
+      'budgets',
+      where: 'month_year = ? AND LOWER(category) = LOWER(?)',
+      whereArgs: [_customCategoryScope, name.trim()],
+    );
   }
 }

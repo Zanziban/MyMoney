@@ -20,6 +20,31 @@ import '../bloc/transaksi/transaksi_state.dart';
 class TransaksiPage extends StatelessWidget {
   const TransaksiPage({super.key});
 
+  static final DateFormat _groupDateFormat =
+      DateFormat('EEEE, d MMM yyyy', 'id_ID');
+
+  static final Gradient _searchFieldGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [
+      Colors.white.withValues(alpha: 0.08),
+      Colors.white.withValues(alpha: 0.03),
+    ],
+  );
+
+  static final Gradient _groupCardGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [
+      const Color(0xFF1E448A).withValues(alpha: 0.22),
+      Colors.white.withValues(alpha: 0.05),
+      const Color(0xFF10182C).withValues(alpha: 0.28),
+    ],
+  );
+
+  static final BorderRadius _dismissRadius = BorderRadius.circular(16);
+  static final BorderRadius _chipRadius = BorderRadius.circular(999);
+
   void _dispatchFilter(BuildContext context, String filter) {
     final bloc = context.read<TransaksiBloc>();
     final dyn = bloc as dynamic;
@@ -64,15 +89,10 @@ class TransaksiPage extends StatelessWidget {
               const SizedBox(height: 16),
               GlassContainer(
                 borderRadius: 999,
+                useBlur: false,
+                enableSpecularEdge: false,
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    Colors.white.withValues(alpha: 0.08),
-                    Colors.white.withValues(alpha: 0.03),
-                  ],
-                ),
+                gradient: _searchFieldGradient,
                 child: TextField(
                   onChanged: (q) =>
                       context.read<TransaksiBloc>().add(SearchTransaksi(q)),
@@ -116,6 +136,8 @@ class TransaksiPage extends StatelessWidget {
               if (grouped.isEmpty)
                 GlassContainer(
                   borderRadius: 24,
+                  useBlur: false,
+                  enableSpecularEdge: false,
                   padding: const EdgeInsets.symmetric(vertical: 36),
                   child: const Center(
                     child: Text(
@@ -127,6 +149,7 @@ class TransaksiPage extends StatelessWidget {
               else
                 ...grouped.entries.map((entry) {
                   return Column(
+                    key: ValueKey(entry.key),
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Padding(
@@ -142,26 +165,20 @@ class TransaksiPage extends StatelessWidget {
                       ),
                       GlassContainer(
                         borderRadius: 24,
+                        useBlur: false,
+                        enableSpecularEdge: false,
                         padding: const EdgeInsets.symmetric(
                           horizontal: 16,
                           vertical: 4,
                         ),
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            const Color(0xFF1E448A).withValues(alpha: 0.22),
-                            Colors.white.withValues(alpha: 0.05),
-                            const Color(0xFF10182C).withValues(alpha: 0.28),
-                          ],
-                        ),
+                        gradient: _groupCardGradient,
                         child: Column(
                           children: entry.value.map((tx) {
                             final isIncome = tx.type == 'income';
                             final isTransfer = tx.type == 'transfer';
                             final subtitle = isTransfer
                                 ? '${tx.category} • ${tx.walletName ?? ''} → ${tx.targetWalletName ?? ''}'
-                                : '${tx.category} •${tx.walletName ?? 'Dompet'}';
+                                : '${tx.category} • ${tx.walletName ?? 'Dompet'}';
 
                             return Dismissible(
                               key: ValueKey(tx.id ?? tx.hashCode),
@@ -171,7 +188,7 @@ class TransaksiPage extends StatelessWidget {
                                 padding: const EdgeInsets.only(right: 16),
                                 decoration: BoxDecoration(
                                   color: AppColors.error.withValues(alpha: 0.85),
-                                  borderRadius: BorderRadius.circular(16),
+                                  borderRadius: _dismissRadius,
                                 ),
                                 child: const Icon(
                                   Icons.delete_outline,
@@ -277,7 +294,7 @@ class TransaksiPage extends StatelessWidget {
     for (final tx in list) {
       final parsed = DateTime.tryParse(tx.date);
       final label = parsed != null
-          ? DateFormat('EEEE, d MMM yyyy', 'id_ID').format(parsed)
+          ? _groupDateFormat.format(parsed)
           : tx.date;
       map.putIfAbsent(label, () => []).add(tx);
     }
@@ -296,6 +313,8 @@ class _FilterChipPill extends StatelessWidget {
     required this.onTap,
   });
 
+  static final BorderRadius _chipRadius = BorderRadius.circular(999);
+
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
@@ -303,7 +322,7 @@ class _FilterChipPill extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(999),
+          borderRadius: _chipRadius,
           color: selected
               ? AppColors.primary
               : Colors.white.withValues(alpha: 0.06),

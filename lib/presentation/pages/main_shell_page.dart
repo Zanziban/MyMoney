@@ -24,6 +24,20 @@ class MainShellPage extends StatefulWidget {
 
 class _MainShellPageState extends State<MainShellPage> {
   int _currentIndex = 0;
+  late final List<Widget> _pages;
+
+  @override
+  void initState() {
+    super.initState();
+    _pages = [
+      BerandaPage(
+        onSeeAllTransactions: () => _switchTab(1),
+      ),
+      const TransaksiPage(),
+      const StatistikPage(),
+      const AnggaranPage(),
+    ];
+  }
 
   void _switchTab(int index) {
     final isSameTab = _currentIndex == index;
@@ -38,22 +52,13 @@ class _MainShellPageState extends State<MainShellPage> {
 
   @override
   Widget build(BuildContext context) {
-    final pages = [
-      BerandaPage(
-        onSeeAllTransactions: () => _switchTab(1),
-      ),
-      const TransaksiPage(),
-      const StatistikPage(),
-      const AnggaranPage(),
-    ];
-
     return Scaffold(
       backgroundColor: Colors.transparent,
       extendBody: true,
       body: GlassAmbientBackground(
         child: IndexedStack(
           index: _currentIndex,
-          children: pages,
+          children: _pages,
         ),
       ),
       bottomNavigationBar: FloatingNavbar(

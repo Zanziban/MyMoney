@@ -13,6 +13,8 @@ import '../bloc/statistik/statistik_state.dart';
 class StatistikPage extends StatelessWidget {
   const StatistikPage({super.key});
 
+  static final BorderRadius _cardRadius = BorderRadius.circular(24);
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -124,6 +126,8 @@ class StatistikPage extends StatelessWidget {
               // Donut Chart Card
               GlassContainer(
                 borderRadius: 24,
+                useBlur: false,
+                enableSpecularEdge: false,
                 padding: const EdgeInsets.all(20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -211,6 +215,8 @@ class StatistikPage extends StatelessWidget {
               if (entries.isEmpty)
                 GlassContainer(
                   borderRadius: 24,
+                  useBlur: false,
+                  enableSpecularEdge: false,
                   padding: const EdgeInsets.all(20),
                   child: const Center(
                     child: Text(
@@ -222,6 +228,8 @@ class StatistikPage extends StatelessWidget {
               else
                 GlassContainer(
                   borderRadius: 24,
+                  useBlur: false,
+                  enableSpecularEdge: false,
                   padding:
                       const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   child: Column(
@@ -234,6 +242,7 @@ class StatistikPage extends StatelessWidget {
                           : ((entry.value / state.totalExpense) * 100).round();
 
                       return ListTile(
+                        key: ValueKey(entry.key),
                         contentPadding: EdgeInsets.zero,
                         leading: CircleAvatar(
                           backgroundColor: color.withValues(alpha: 0.18),

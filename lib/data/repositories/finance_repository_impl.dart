@@ -12,6 +12,16 @@ class FinanceRepositoryImpl implements FinanceRepository {
 
   FinanceRepositoryImpl(this.localDatabase);
 
+  String _nextMonthPrefix(String monthYear) {
+    final parts = monthYear.split('-');
+    if (parts.length != 2) return '$monthYear\uffff';
+    final year = int.tryParse(parts[0]);
+    final month = int.tryParse(parts[1]);
+    if (year == null || month == null) return '$monthYear\uffff';
+    final nextDate = DateTime(year, month + 1, 1);
+    return '${nextDate.year.toString().padLeft(4, '0')}-${nextDate.month.toString().padLeft(2, '0')}';
+  }
+
   @override
   Future<double> getTotalBalance() async {
     final db = await localDatabase.database;
@@ -103,8 +113,9 @@ class FinanceRepositoryImpl implements FinanceRepository {
     String? searchQuery,
   }) async {
     final db = await localDatabase.database;
-    final whereClauses = <String>['t.date LIKE ?'];
-    final whereArgs = <dynamic>['$monthYear%'];
+    final nextMonth = _nextMonthPrefix(monthYear);
+    final whereClauses = <String>['t.date >= ?', 't.date < ?'];
+    final whereArgs = <dynamic>['$monthYear-01', '$nextMonth-01'];
 
     if (typeFilter != null && typeFilter.isNotEmpty && typeFilter != 'all') {
       whereClauses.add('t.type = ?');
@@ -164,7 +175,12 @@ class FinanceRepositoryImpl implements FinanceRepository {
     if (tx.id == null) return;
     final db = await localDatabase.database;
     await db.transaction((txn) async {
-      await txn.delete('transactions', where: 'id = ?', whereArgs: [tx.id]);
+      final deletedCount = await txn.delete(
+        'transactions',
+        where: 'id = ?',
+        whereArgs: [tx.id],
+      );
+      if (deletedCount == 0) return;
 
       if (tx.type == 'expense') {
         await txn.rawUpdate(
@@ -224,17 +240,18 @@ class FinanceRepositoryImpl implements FinanceRepository {
   @override
   Future<AmountMap> getMonthlyCashflowSummary(String monthYear) async {
     final db = await localDatabase.database;
+    final nextMonth = _nextMonthPrefix(monthYear);
 
     final incomeRows = await db.rawQuery('''
       SELECT SUM(amount) as total
       FROM transactions
-      WHERE type = 'income' AND date LIKE ?
-    ''', ['$monthYear%']);
+      WHERE type = 'income' AND date >= ? AND date < ?
+    ''', ['$monthYear-01', '$nextMonth-01']);
     final expenseRows = await db.rawQuery('''
       SELECT SUM(amount) as total
       FROM transactions
-      WHERE type = 'expense' AND date LIKE ?
-    ''', ['$monthYear%']);
+      WHERE type = 'expense' AND date >= ? AND date < ?
+    ''', ['$monthYear-01', '$nextMonth-01']);
 
     final income = incomeRows.first['total'] == null
         ? 0.0
@@ -253,13 +270,14 @@ class FinanceRepositoryImpl implements FinanceRepository {
   @override
   Future<AmountMap> getExpenseBreakdownByCategory(String monthYear) async {
     final db = await localDatabase.database;
+    final nextMonth = _nextMonthPrefix(monthYear);
     final rows = await db.rawQuery('''
       SELECT category, SUM(amount) as total
       FROM transactions
-      WHERE type = 'expense' AND date LIKE ?
+      WHERE type = 'expense' AND date >= ? AND date < ?
       GROUP BY category
       ORDER BY total DESC
-    ''', ['$monthYear%']);
+    ''', ['$monthYear-01', '$nextMonth-01']);
 
     final result = AmountMap();
     for (final row in rows) {
@@ -273,6 +291,7 @@ class FinanceRepositoryImpl implements FinanceRepository {
   @override
   Future<AmountMap> getMonthlyBudgetSummary(String monthYear) async {
     final db = await localDatabase.database;
+    final nextMonth = _nextMonthPrefix(monthYear);
 
     final budgetRows = await db.query(
       'budgets',
@@ -286,8 +305,8 @@ class FinanceRepositoryImpl implements FinanceRepository {
     final spentRows = await db.rawQuery('''
       SELECT SUM(amount) as spent
       FROM transactions
-      WHERE type = 'expense' AND date LIKE ?
-    ''', ['$monthYear%']);
+      WHERE type = 'expense' AND date >= ? AND date < ?
+    ''', ['$monthYear-01', '$nextMonth-01']);
     final spentAmount = spentRows.first['spent'] == null
         ? 0.0
         : (spentRows.first['spent'] as num).toDouble();
@@ -336,6 +355,7 @@ class FinanceRepositoryImpl implements FinanceRepository {
     required double totalLimit,
     required AmountMap categoryLimits,
   }) async {
+    if (monthYear == '__custom_category__') return;
     final db = await localDatabase.database;
     await db.transaction((txn) async {
       await txn.delete(
